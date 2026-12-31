@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>С Новым годом — Паучья лилия</title>
+  <!-- Tailwind CSS для адаптивной верстки -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифты Inter и JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 40%, #090305 0%, #050203 55%, #000000 100%);
+      color: #f4f4f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Полноэкранный Canvas */
+    #scene {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Начальный экран в стиле минималистичного мессенджера */
+    .reveal-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+      background:
+        radial-gradient(circle at 50% 28%, rgba(230, 28, 61, 0.16), transparent 56%),
+        radial-gradient(circle at 50% 45%, #090305 0%, #000000 100%);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1), transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal-screen.dismissed {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+
+    .chat-bubble {
+      background: rgba(24, 18, 21, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .art-card {
+      background: linear-gradient(155deg, rgba(28, 13, 17, 0.94), rgba(11, 7, 9, 0.98));
+      border: 1px solid rgba(230, 28, 61, 0.34);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 42px rgba(230, 28, 61, 0.16);
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-5px); }
+    }
+
+    .float-slow {
+      animation: floatSlow 3.6s ease-in-out infinite;
+    }
+
+    .crimson-btn {
+      background: linear-gradient(135deg, #e61c3d 0%, #be123c 100%);
+      box-shadow: 0 10px 26px rgba(230, 28, 61, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.24);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .crimson-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 14px 32px rgba(230, 28, 61, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.32);
+    }
+
+    .crimson-btn:active {
+      transform: scale(0.96);
+    }
+
+    .audio-pill {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      z-index: 40;
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(14, 9, 12, 0.82);
+      backdrop-filter: blur(10px);
+      color: #fda4af;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+    }
+
+    /* Полупрозрачное окно кода spider_lily.js */
+    .code-window {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(12, 8, 10, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      bottom: calc(16px + env(safe-area-inset-bottom));
+      transition: opacity 0.85s ease, transform 0.85s ease;
+    }
+
+    .code-window.hidden-soft {
+      opacity: 0;
+      transform: translate(-50%, 28px);
+      pointer-events: none;
+    }
+
+    .code-scroll::-webkit-scrollbar { display: none; }
+    .code-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Подсветка синтаксиса */
+    .tok-kw { color: #fb7185; }
+    .tok-fn { color: #7dd3fc; }
+    .tok-str { color: #fda4af; }
+    .tok-num { color: #fcd34d; }
+    .tok-prop { color: #cbd5e1; }
+    .tok-cmt { color: #64748b; font-style: italic; }
+    .tok-op { color: #94a3b8; }
+
+    /* Финальная стеклянная карточка поверх салютов */
+    .final-card {
+      background: rgba(16, 9, 12, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(230, 28, 61, 0.42);
+      box-shadow: 0 28px 72px rgba(0, 0, 0, 0.8), 0 0 54px rgba(230, 28, 61, 0.22);
+      opacity: 0;
+      transform: translate(-50%, -44%) scale(0.94);
+      pointer-events: none;
+      transition: opacity 1s cubic-bezier(0.22, 1, 0.36, 1), transform 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .final-card.visible {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1);
+      pointer-events: auto;
+    }
+  </style>
+</head>
+<body>
+  <!-- Полноэкранный Canvas для паучьей лилии и красно-золотых салютов -->
+  <canvas id="scene"></canvas>
+
+  <!-- Положи свой MP3 в корень репозитория рядом с index.html и назови music.mp3 -->
+  <audio id="bgm" src="./music.mp3" loop preload="auto" playsinline></audio>
+
+  <!-- Кнопка переключения звука во время просмотра -->
+  <button id="audioToggleBtn" type="button" class="audio-pill hidden">♫ Звук: выкл</button>
+
+  <!-- 1. Стартовый экран -->
+  <section id="revealScreen" class="reveal-screen">
+    <div class="w-full max-w-[380px] flex flex-col gap-3.5">
+      <!-- Шапка чата -->
+      <div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl bg-white/[0.03] border border-white/[0.08]">
+        <div class="w-8 h-8 rounded-full bg-gradient-to-br from-[#e61c3d] to-[#7f1d1d] flex items-center justify-center text-xs font-mono font-semibold text-white shadow-md">
+          LR
+        </div>
+        <div>
+          <div class="text-xs font-semibold text-zinc-100">Lycoris Art</div>
+          <div class="text-[11px] text-zinc-400">для крст</div>
+        </div>
+      </div>
+
+      <!-- Сообщение-пузырёк -->
+      <div class="chat-bubble rounded-2xl rounded-tl-sm px-4 py-3 text-sm text-zinc-200">
+        <span>От ризе из канеки кена</span>
+      </div>
+
+      <!-- Основная карточка с предложением включить музыку и кнопкой открытия -->
+      <div class="art-card rounded-3xl p-6 text-center float-slow">
+        <div class="mx-auto mb-3.5 w-14 h-14 rounded-2xl bg-[#e61c3d]/15 border border-[#e61c3d]/35 flex items-center justify-center text-2xl text-rose-300 shadow-[0_0_24px_rgba(230,28,61,0.28)]">
+          ✦
+        </div>
+        <p class="text-[11px] font-mono uppercase tracking-[0.22em] text-rose-400/90 mb-1.5">LYCORIS RADIATA</p>
+        <h1 class="text-xl sm:text-2xl font-bold text-white leading-snug mb-2">
+          ну я вот не зря учился походу....
+        </h1>
+        <p class="text-sm text-zinc-300/90 leading-relaxed mb-4">
+          с 2к27 епт
+        </p>
+
+        <!-- Предложение включить музыку перед открытием -->
+        <label class="mb-5 flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl bg-white/[0.04] border border-white/[0.1] text-left cursor-pointer">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-rose-300 text-base">♫</span>
+            <div class="min-w-0">
+              <div class="text-xs font-medium text-zinc-100">Включить музыку</div>
+              <div id="trackHint" class="text-[11px] text-zinc-400 truncate">music.mp3</div>
+            </div>
+          </div>
+          <input id="musicPromptCheckbox" type="checkbox" checked class="w-4 h-4 accent-[#e61c3d] cursor-pointer" />
+        </label>
+
+        <button
+          id="openGiftBtn"
+          type="button"
+          class="crimson-btn w-full py-3.5 px-6 rounded-2xl text-white font-semibold text-sm tracking-wide flex items-center justify-center"
+        >
+          Открыть
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Лаконичная подпись над окном кода -->
+  <div
+    id="floatingCaption"
+    class="fixed left-1/2 -translate-x-1/2 z-10 text-center pointer-events-none px-4 transition-opacity duration-700"
+    style="bottom: calc(184px + env(safe-area-inset-bottom)); opacity: 0;"
+  >
+    <p class="text-[11px] sm:text-xs font-mono tracking-[0.2em] uppercase text-rose-300/80 drop-shadow-[0_0_12px_rgba(230,28,61,0.55)]">
+      Паучья лилия • Lycoris radiata
+    </p>
+  </div>
+
+  <!-- Полупрозрачное окно кода spider_lily.js -->
+  <section
+    id="codeWindow"
+    class="code-window fixed left-1/2 -translate-x-1/2 z-10 w-[calc(100%-24px)] max-w-[520px] rounded-2xl overflow-hidden opacity-0"
+  >
+    <div class="flex items-center justify-between px-3.5 py-2 border-b border-white/[0.08] bg-white/[0.02]">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-rose-500/90"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-400/80"></span>
+        <span class="w-2.5 h-2.5 rounded-full bg-zinc-500/80"></span>
+        <span class="ml-2 text-[11px] sm:text-xs text-zinc-300 font-medium">spider_lily.js</span>
+      </div>
+      <span class="text-[10px] tracking-wider uppercase text-rose-400/80">3D glyphs</span>
+    </div>
+    <div id="codeScroll" class="code-scroll h-[126px] sm:h-[138px] overflow-hidden px-3.5 py-2.5 text-[10.5px] sm:text-[11.5px] leading-[1.6] select-none">
+      <pre id="codeContent" class="m-0 whitespace-pre"></pre>
+    </div>
+  </section>
+
+  <!-- 4. Финальная карточка поверх салютов (только кнопка «Повторить») -->
+  <main
+    id="finalCard"
+    class="final-card fixed top-1/2 left-1/2 z-20 w-[calc(100%-32px)] max-w-[390px] rounded-3xl p-6 sm:p-8 text-center"
+  >
+    <div class="mx-auto mb-4 w-12 h-12 rounded-2xl bg-[#e61c3d]/20 border border-[#e61c3d]/40 flex items-center justify-center text-xl text-amber-300 shadow-[0_0_26px_rgba(230,28,61,0.3)]">
+      ✦
+    </div>
+
+    <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-3">
+      С Новым годом!!!
+    </h2>
+
+    <p class="text-sm sm:text-base leading-relaxed text-zinc-200/95 mb-5">
+      Пусть 2к27 будет мощным, ярким и без лишней суеты. С праздником, крст!
+    </p>
+
+    <div class="mb-6 flex items-center justify-center gap-2 text-xs text-rose-200/80">
+      <span class="h-px w-5 bg-rose-400/35"></span>
+      <span>— От ризе из канеки кена —</span>
+      <span class="h-px w-5 bg-rose-400/35"></span>
+    </div>
+
+    <button
+      id="replayBtn"
+      type="button"
+      class="crimson-btn w-full sm:w-auto px-8 py-3 rounded-full text-white text-sm font-semibold"
+    >
+      Повторить
+    </button>
+  </main>
+
+  <script>
+    /**
+     * Интерактивная открытка «Паучья лилия» (Lycoris radiata) к 2к27.
+     */
+
+    const GLYPHS = 'ПАУЧЬЯ ЛИЛИЯ';
+    const TIMELINE = {
+      stemEnd: 2.5,
+      unfurlStart: 1.4,
+      unfurlEnd: 6.0,
+      driftStart: 10.6,
+      fireworksStart: 10.4,
+      cardShowAt: 12.6
+    };
+
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const smoothstep = (e0, e1, x) => {
+      const t = clamp((x - e0) / (e1 - e0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const mix = (a, b, t) => a + (b - a) * t;
+
+    function rotateY(x, y, z, angle) {
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      return { x: x * c + z * s, y, z: -x * s + z * c };
+    }
+
+    function rotateX(x, y, z, angle) {
+      const c = Math.cos(angle);
+      const s = Math.sin(angle);
+      return { x, y: y * c - z * s, z: y * s + z * c };
+    }
+
+    // --- Аудио (MP3 рядом с index.html) ---
+    const bgm = document.getElementById('bgm');
+    const musicPromptCheckbox = document.getElementById('musicPromptCheckbox');
+    const audioToggleBtn = document.getElementById('audioToggleBtn');
+    const trackHint = document.getElementById('trackHint');
+    let audioMissing = false;
+
+    bgm.addEventListener('error', () => {
+      audioMissing = true;
+      trackHint.textContent = 'music.mp3 не найден рядом с index.html';
+    });
+
+    function syncAudioButton() {
+      if (audioMissing) {
+        audioToggleBtn.textContent = '♫ Нет music.mp3';
+        return;
+      }
+      audioToggleBtn.textContent = bgm.paused ? '♫ Звук: выкл' : '♫ Звук: вкл';
+    }
+
+    async function playMusicIfRequested() {
+      if (!musicPromptCheckbox.checked || audioMissing) {
+        syncAudioButton();
+        return;
+      }
+      try {
+        bgm.volume = 0.72;
+        await bgm.play();
+      } catch (_) {
+        // Если браузер заблокировал воспроизведение, остаётся кнопка в углу
+      }
+      syncAudioButton();
+    }
+
+    audioToggleBtn.addEventListener('click', async () => {
+      if (audioMissing) return;
+      if (bgm.paused) {
+        try {
+          await bgm.play();
+        } catch (_) {}
+      } else {
+        bgm.pause();
+      }
+      syncAudioButton();
+    });
+
+    // --- 1. Инициализация Canvas ---
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let width = 0, height = 0, dpr = 1;
+    let ambientDust = [];
+
+    function initDust() {
+      ambientDust = [];
+      const count = Math.min(110, Math.floor((width * height) / 11000));
+      for (let i = 0; i < count; i++) {
+        ambientDust.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          r: Math.random() * 1.3 + 0.3,
+          alpha: Math.random() * 0.4 + 0.1,
+          phase: Math.random() * Math.PI * 2,
+          speed: Math.random() * 1.2 + 0.4,
+          isRed: Math.random() < 0.4
+        });
+      }
+    }
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initDust();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // --- 2. Процедурная генерация 3D Паучьей Лилии ---
+    let points = [];
+
+    function addPoint(opts) {
+      const idx = points.length;
+      const raw = GLYPHS[idx % GLYPHS.length];
+      const char = opts.char || (raw === ' ' ? '·' : raw);
+      points.push({
+        closedX: opts.closedX ?? opts.x,
+        closedY: opts.closedY ?? opts.y,
+        closedZ: opts.closedZ ?? opts.z,
+        openX: opts.x,
+        openY: opts.y,
+        openZ: opts.z,
+        order: opts.order ?? 0.5,
+        kind: opts.kind,
+        color: opts.color,
+        glow: opts.glow || 0,
+        size: opts.size || 10,
+        char,
+        vx: (Math.random() - 0.5) * 4.4 + opts.x * 0.55,
+        vy: (Math.random() - 0.5) * 3.8 + 1.1,
+        vz: (Math.random() - 0.5) * 4.4 + opts.z * 0.55,
+        seed: Math.random()
+      });
+    }
+
+    function buildSpiderLily() {
+      points = [];
+      const stemTopX = 0.0, stemTopY = 0.72, stemTopZ = 0.0;
+      const stemBaseY = -3.45;
+      const stemSteps = 44;
+
+      for (let i = 0; i <= stemSteps; i++) {
+        const t = i / stemSteps;
+        const x = Math.sin(t * Math.PI) * -0.22;
+        const y = mix(stemBaseY, stemTopY, t);
+        const z = Math.sin(t * Math.PI * 0.85) * 0.14;
+        const ringCount = t > 0.92 ? 3 : 2;
+        for (let k = 0; k < ringCount; k++) {
+          const a = (k / ringCount) * Math.PI * 2 + t * 2.1;
+          const rad = t > 0.92 ? 0.09 : 0.055;
+          addPoint({
+            x: x + Math.cos(a) * rad,
+            y,
+            z: z + Math.sin(a) * rad,
+            order: t * 0.42,
+            kind: 'stem',
+            color: [mix(44, 68, t), mix(82, 122, t), mix(64, 88, t)],
+            glow: 0.25,
+            size: 9.8
+          });
+        }
+      }
+
+      const floretCount = 6;
+      for (let f = 0; f < floretCount; f++) {
+        const fAngle = (f / floretCount) * Math.PI * 2;
+        const fRadius = 0.34;
+        const fBaseX = stemTopX + Math.cos(fAngle) * fRadius;
+        const fBaseY = stemTopY + 0.18 + (f % 2) * 0.06;
+        const fBaseZ = stemTopZ + Math.sin(fAngle) * fRadius;
+
+        for (let p = 0.2; p <= 1.0; p += 0.28) {
+          addPoint({
+            x: mix(stemTopX, fBaseX, p),
+            y: mix(stemTopY, fBaseY, p),
+            z: mix(stemTopZ, fBaseZ, p),
+            order: 0.38 + p * 0.08,
+            kind: 'stem',
+            color: [74, 114, 82],
+            glow: 0.2,
+            size: 8.8
+          });
+        }
+
+        const rDirX = Math.cos(fAngle), rDirZ = Math.sin(fAngle);
+        const tX = -Math.sin(fAngle), tZ = Math.cos(fAngle);
+
+        for (let p = 0; p < 5; p++) {
+          const pSpread = ((p / 4) - 0.5) * 1.95;
+          const pElev = (p % 2 === 0 ? 0.38 : -0.18) + Math.sin(f * 1.3 + p) * 0.12;
+          const curlSign = p % 2 === 0 ? 1 : -0.8;
+
+          for (let u = 0.06; u <= 1.0; u += 0.095) {
+            const reach = u * 1.55 + Math.sin(u * Math.PI * 0.9) * 0.28;
+            const curlBack = Math.pow(u, 2.35) * 0.65;
+            const wave = Math.sin(u * Math.PI * 2.1) * 0.08 * curlSign;
+
+            const openX = fBaseX + rDirX * (reach - curlBack) + tX * (pSpread * u * 0.92 + wave);
+            const openZ = fBaseZ + rDirZ * (reach - curlBack) + tZ * (pSpread * u * 0.92 + wave);
+            const openY = fBaseY + Math.sin(u * Math.PI * 0.85) * (0.72 + pElev * 0.45) - Math.pow(u, 2.2) * (0.95 - pElev * 0.25);
+
+            const closedX = fBaseX + rDirX * (u * 0.25) + tX * (pSpread * u * 0.15);
+            const closedZ = fBaseZ + rDirZ * (u * 0.25) + tZ * (pSpread * u * 0.15);
+            const closedY = fBaseY + u * 0.85;
+
+            const color = u < 0.32 ? [210, 22, 54] : u < 0.72 ? [255, 51, 85] : [255, 118, 138];
+            addPoint({
+              x: openX, y: openY, z: openZ,
+              closedX, closedY, closedZ,
+              order: 0.44 + u * 0.36,
+              kind: 'petal',
+              color,
+              glow: u > 0.45 ? 0.78 : 0.55,
+              size: 10.6 - u * 1.4
+            });
+          }
+        }
+
+        for (let s = 0; s < 5; s++) {
+          const sSpread = ((s / 4) - 0.5) * 1.4;
+          const sArc = 0.85 + (s % 2) * 0.35;
+          const sLen = 2.05 + (s % 3) * 0.22;
+
+          for (let u = 0.12; u <= 1.0; u += 0.14) {
+            const reach = u * sLen;
+            const archY = Math.sin(u * Math.PI * 0.88) * sArc + u * 0.55;
+
+            const openX = fBaseX + rDirX * reach + tX * (sSpread * u * 0.85);
+            const openZ = fBaseZ + rDirZ * reach + tZ * (sSpread * u * 0.85);
+            const openY = fBaseY + archY;
+
+            const closedX = fBaseX + rDirX * (u * 0.2);
+            const closedZ = fBaseZ + rDirZ * (u * 0.2);
+            const closedY = fBaseY + u * 0.75;
+
+            const isTip = u > 0.9;
+            addPoint({
+              x: openX, y: openY, z: openZ,
+              closedX, closedY, closedZ,
+              order: 0.56 + u * 0.38,
+              kind: isTip ? 'anther' : 'stamen',
+              color: isTip ? [255, 206, 118] : [255, 78, 102],
+              glow: isTip ? 1.15 : 0.55,
+              size: isTip ? 13 : 8.5,
+              char: isTip ? '*' : (u > 0.5 ? '·' : '•')
+            });
+          }
+        }
+      }
+
+      for (let i = 0; i < 42; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 1.6 + Math.random() * 2.5;
+        addPoint({
+          x: Math.cos(a) * r,
+          y: -1.2 + Math.random() * 4.4,
+          z: Math.sin(a) * r,
+          order: 0.35 + Math.random() * 0.55,
+          kind: 'ember',
+          color: Math.random() > 0.35 ? [255, 68, 96] : [255, 200, 120],
+          glow: 0.95,
+          size: 8.5 + Math.random() * 4,
+          char: Math.random() > 0.45 ? '·' : '*'
+        });
+      }
+    }
+    buildSpiderLily();
+
+    // --- 3. Система красно-золотых салютов ---
+    const FIREWORK_PALETTES = [
+      [[230, 28, 61], [255, 68, 98], [255, 198, 112]],
+      [[255, 45, 85], [255, 120, 136], [255, 224, 145]],
+      [[255, 184, 77], [255, 218, 130], [230, 28, 61]]
+    ];
+
+    let rockets = [];
+    let sparks = [];
+    let nextLaunchAt = 0;
+
+    function launchRocket(forceX = null) {
+      const margin = width * 0.14;
+      const x = forceX !== null ? forceX : margin + Math.random() * (width - margin * 2);
+      const targetY = height * (0.14 + Math.random() * 0.34);
+      const palette = FIREWORK_PALETTES[Math.floor(Math.random() * FIREWORK_PALETTES.length)];
+      rockets.push({
+        x,
+        y: height + 10,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: -(8.5 + Math.random() * 3.2),
+        targetY,
+        palette,
+        trail: []
+      });
+    }
+
+    function explodeRocket(r) {
+      const count = 48 + Math.floor(Math.random() * 26);
+      const baseSpeed = Math.min(width, height) < 640 ? 3.2 : 4.2;
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+        const speed = (0.35 + Math.random() * 0.95) * baseSpeed;
+        const color = r.palette[Math.floor(Math.random() * r.palette.length)];
+        sparks.push({
+          x: r.x,
+          y: r.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.011 + Math.random() * 0.01,
+          size: 1.5 + Math.random() * 2.1,
+          color,
+          trail: []
+        });
+      }
+      const innerCount = 16;
+      for (let i = 0; i < innerCount; i++) {
+        const angle = (i / innerCount) * Math.PI * 2;
+        const speed = 1.4 + Math.random() * 0.7;
+        sparks.push({
+          x: r.x,
+          y: r.y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          alpha: 1,
+          decay: 0.018 + Math.random() * 0.008,
+          size: 1.6,
+          color: [255, 224, 150],
+          trail: []
+        });
+      }
+    }
+
+    function updateAndDrawFireworks(nowSec) {
+      if (nowSec >= nextLaunchAt) {
+        launchRocket();
+        if (Math.random() < 0.42) launchRocket();
+        nextLaunchAt = nowSec + 0.55 + Math.random() * 0.65;
+      }
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i];
+        r.trail.push({ x: r.x, y: r.y });
+        if (r.trail.length > 8) r.trail.shift();
+
+        r.x += r.vx;
+        r.y += r.vy;
+        r.vy += 0.11;
+
+        for (let t = 0; t < r.trail.length; t++) {
+          const pt = r.trail[t];
+          const a = (t / r.trail.length) * 0.55;
+          ctx.fillStyle = `rgba(255, 200, 120, ${a.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#ffe2a8';
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (r.y <= r.targetY || r.vy >= -0.8) {
+          explodeRocket(r);
+          rockets.splice(i, 1);
+        }
+      }
+
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.trail.push({ x: s.x, y: s.y });
+        if (s.trail.length > 5) s.trail.shift();
+
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vx *= 0.978;
+        s.vy *= 0.978;
+        s.vy += 0.048;
+        s.alpha -= s.decay;
+
+        if (s.alpha <= 0.02) {
+          sparks.splice(i, 1);
+          continue;
+        }
+
+        const [cr, cg, cb] = s.color;
+        if (s.trail.length > 1) {
+          ctx.strokeStyle = `rgba(${cr}, ${cg}, ${cb}, ${(s.alpha * 0.45).toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.8, s.size * 0.65);
+          ctx.beginPath();
+          ctx.moveTo(s.trail[0].x, s.trail[0].y);
+          for (let k = 1; k < s.trail.length; k++) {
+            ctx.lineTo(s.trail[k].x, s.trail[k].y);
+          }
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = `rgba(${cr}, ${cg}, ${cb}, ${s.alpha.toFixed(3)})`;
+        ctx.shadowColor = `rgba(${cr}, ${cg}, ${cb}, ${(s.alpha * 0.85).toFixed(3)})`;
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+    }
+
+    // --- 4. Код для нижней панели spider_lily.js ---
+    const codeContentEl = document.getElementById('codeContent');
+    const codeScrollEl = document.getElementById('codeScroll');
+
+    codeContentEl.innerHTML = [
+      `<span class="tok-kw">const</span> <span class="tok-prop">flower</span> <span class="tok-op">=</span> <span class="tok-fn">createLycoris</span>({ <span class="tok-prop">florets</span>: <span class="tok-num">6</span> });`,
+      `<span class="tok-kw">const</span> <span class="tok-prop">glyphs</span> <span class="tok-op">=</span> [<span class="tok-op">...</span><span class="tok-str">"ПАУЧЬЯ ЛИЛИЯ"</span>];`,
+      `<span class="tok-kw">const</span> <span class="tok-prop">palette</span> <span class="tok-op">=</span> [<span class="tok-str">"#e61c3d"</span>, <span class="tok-str">"#ff3355"</span>, <span class="tok-str">"#ffc670"</span>];`,
+      ``,
+      `<span class="tok-kw">function</span> <span class="tok-fn">unfurlPetal</span>(pt, t) {`,
+      `  <span class="tok-kw">const</span> curve <span class="tok-op">=</span> <span class="tok-fn">smoothstep</span>(<span class="tok-num">1.4</span>, <span class="tok-num">6.0</span>, t);`,
+      `  <span class="tok-kw">return</span> <span class="tok-fn">mix</span>(pt.<span class="tok-prop">bud</span>, pt.<span class="tok-prop">recurved</span>, curve);`,
+      `}`,
+      ``,
+      `<span class="tok-kw">function</span> <span class="tok-fn">renderFrame</span>(time) {`,
+      `  <span class="tok-kw">const</span> yaw <span class="tok-op">=</span> time <span class="tok-op">*</span> <span class="tok-num">0.34</span>;`,
+      `  <span class="tok-kw">for</span> (<span class="tok-kw">const</span> pt <span class="tok-kw">of</span> flower.<span class="tok-prop">points</span>) {`,
+      `    <span class="tok-kw">const</span> pos <span class="tok-op">=</span> <span class="tok-fn">rotateY</span>(<span class="tok-fn">unfurlPetal</span>(pt, time), yaw);`,
+      `    <span class="tok-fn">drawGlyph</span>(pt.<span class="tok-prop">char</span>, <span class="tok-fn">project</span>(pos), pt.<span class="tok-prop">color</span>);`,
+      `  }`,
+      `}`,
+      ``,
+      `<span class="tok-cmt">// С Новым годом, крст!</span>`,
+      `<span class="tok-kw">await</span> <span class="tok-fn">launchFireworks</span>({ <span class="tok-prop">year</span>: <span class="tok-str">"2к27"</span>, <span class="tok-prop">style</span>: <span class="tok-str">"crimson-gold"</span> });`,
+      `<span class="tok-kw">await</span> <span class="tok-fn">showCard</span>({ <span class="tok-prop">from</span>: <span class="tok-str">"От ризе из канеки кена"</span> });`
+    ].join('\n');
+
+    // --- 5. Управление фазами анимации ---
+    const revealScreen = document.getElementById('revealScreen');
+    const codeWindow = document.getElementById('codeWindow');
+    const floatingCaption = document.getElementById('floatingCaption');
+    const finalCard = document.getElementById('finalCard');
+
+    let isStarted = false;
+    let startTime = 0;
+    let cardShown = false;
+
+    function startAnimation() {
+      isStarted = true;
+      startTime = performance.now();
+      cardShown = false;
+      rockets = [];
+      sparks = [];
+      nextLaunchAt = 0;
+
+      revealScreen.classList.add('dismissed');
+      audioToggleBtn.classList.remove('hidden');
+      codeWindow.classList.remove('hidden-soft');
+      codeWindow.classList.remove('opacity-0');
+      finalCard.classList.remove('visible');
+      codeScrollEl.scrollTop = 0;
+
+      playMusicIfRequested();
+    }
+
+    document.getElementById('openGiftBtn').addEventListener('click', startAnimation);
+    document.getElementById('replayBtn').addEventListener('click', startAnimation);
+
+    // --- 6. Основной цикл рендеринга (60fps) ---
+    function drawAmbientDust(t) {
+      for (const d of ambientDust) {
+        const twinkle = 0.5 + 0.5 * Math.sin(t * d.speed + d.phase);
+        const rgb = d.isRed ? '255, 65, 92' : '220, 220, 230';
+        ctx.fillStyle = `rgba(${rgb}, ${(d.alpha * twinkle).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function animate(now) {
+      const nowSec = now / 1000;
+      const t = isStarted ? (now - startTime) / 1000 : 1.0;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const centerX = width * 0.5;
+      const centerY = height * (width < 640 ? 0.42 : 0.45);
+      const glowAlpha = isStarted
+        ? clamp(smoothstep(0, 2.2, t) * (1 - smoothstep(10.8, 13.8, t)), 0, 1)
+        : 0.25;
+
+      if (glowAlpha > 0.01) {
+        const rad = ctx.createRadialGradient(centerX, centerY - 25, 10, centerX, centerY - 25, Math.min(width, height) * 0.42);
+        rad.addColorStop(0, `rgba(230, 28, 61, ${(0.22 * glowAlpha).toFixed(3)})`);
+        rad.addColorStop(0.55, `rgba(127, 29, 29, ${(0.09 * glowAlpha).toFixed(3)})`);
+        rad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      drawAmbientDust(nowSec);
+
+      if (isStarted && t >= TIMELINE.fireworksStart) {
+        if (nextLaunchAt === 0) {
+          nextLaunchAt = nowSec;
+          launchRocket(width * 0.28);
+          launchRocket(width * 0.72);
+        }
+        updateAndDrawFireworks(nowSec);
+      }
+
+      const growth = isStarted ? smoothstep(0, TIMELINE.stemEnd, t) : 0.35;
+      const unfurl = isStarted ? smoothstep(TIMELINE.unfurlStart, TIMELINE.unfurlEnd, t) : 0.1;
+      const breathe = 1 + Math.sin(nowSec * 1.4) * 0.025;
+      const angleY = nowSec * 0.34;
+      const pitchX = 0.24 + Math.sin(nowSec * 0.45) * 0.05;
+      const fov = Math.min(width, height) * (width < 640 ? 0.68 : 0.62);
+      const camDist = 7.6;
+
+      const projected = [];
+      for (let i = 0; i < points.length; i++) {
+        const p = points[i];
+        const fadeIn = smoothstep(p.order * 0.72, p.order * 0.72 + 0.24, growth);
+        if (fadeIn <= 0.01) continue;
+
+        let x = mix(p.closedX, p.openX, unfurl) * breathe;
+        let y = mix(p.closedY, p.openY, unfurl) * breathe;
+        let z = mix(p.closedZ, p.openZ, unfurl) * breathe;
+
+        if (p.kind === 'ember') {
+          y += Math.sin(nowSec * 1.2 + p.seed * 6.28) * 0.16;
+        }
+
+        const dDelay = TIMELINE.driftStart + p.seed * 1.35;
+        const drift = isStarted ? smoothstep(dDelay, dDelay + 2.4, t) : 0;
+        if (drift > 0) {
+          x += p.vx * drift;
+          y += p.vy * drift;
+          z += p.vz * drift;
+        }
+
+        const ry = rotateY(x, y, z, angleY);
+        const rx = rotateX(ry.x, ry.y, ry.z, pitchX);
+        const depth = rx.z + camDist;
+        if (depth <= 0.5) continue;
+
+        const scale = fov / depth;
+        const alpha = fadeIn * (1 - drift * 0.96);
+        if (alpha <= 0.02) continue;
+
+        projected.push({
+          sx: centerX + rx.x * scale,
+          sy: centerY - rx.y * scale,
+          depth,
+          scale,
+          alpha,
+          char: p.char,
+          color: p.color,
+          glow: p.glow,
+          size: p.size
+        });
+      }
+
+      projected.sort((a, b) => b.depth - a.depth);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < projected.length; i++) {
+        const pt = projected[i];
+        const light = clamp(1.25 - (pt.depth - 4.4) / 6.2, 0.42, 1.18);
+        const r = Math.min(255, Math.floor(pt.color[0] * light));
+        const g = Math.min(255, Math.floor(pt.color[1] * light));
+        const b = Math.min(255, Math.floor(pt.color[2] * light));
+        const fontSize = Math.max(7.5, Math.min(18, pt.size * (pt.scale / 58)));
+
+        ctx.font = `600 ${fontSize.toFixed(1)}px 'JetBrains Mono', monospace`;
+        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${pt.alpha.toFixed(3)})`;
+
+        if (pt.glow > 0.6) {
+          ctx.shadowColor = `rgba(${r}, ${g}, ${b}, ${(pt.alpha * 0.78).toFixed(3)})`;
+          ctx.shadowBlur = 9;
+        } else {
+          ctx.shadowBlur = 0;
+        }
+        ctx.fillText(pt.char, pt.sx, pt.sy);
+      }
+      ctx.shadowBlur = 0;
+
+      if (isStarted) {
+        const capAlpha = smoothstep(2.5, 3.7, t) * (1 - smoothstep(9.8, 10.9, t));
+        floatingCaption.style.opacity = capAlpha.toFixed(3);
+        floatingCaption.style.transform = `translate(-50%, ${(1 - capAlpha) * 8}px)`;
+
+        const maxScroll = Math.max(0, codeScrollEl.scrollHeight - codeScrollEl.clientHeight);
+        codeScrollEl.scrollTop = maxScroll * smoothstep(0.5, TIMELINE.driftStart + 0.5, t);
+
+        if (t >= TIMELINE.driftStart + 0.6) {
+          codeWindow.classList.add('hidden-soft');
+        }
+        if (!cardShown && t >= TIMELINE.cardShowAt) {
+          cardShown = true;
+          finalCard.classList.add('visible');
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('load', () => {
+      requestAnimationFrame(animate);
+    });
+  </script>
+</body>
+</html>
